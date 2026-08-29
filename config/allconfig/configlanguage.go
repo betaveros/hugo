@@ -222,6 +222,10 @@ func (c ConfigLanguage) IsUglyURLs(section string) bool {
 	return c.config.C.IsUglyURLSection(section)
 }
 
+func (c ConfigLanguage) TrimTrailingSlash() bool {
+	return c.config.TrimTrailingSlash
+}
+
 func (c ConfigLanguage) IgnoreFile(s string) bool {
 	return c.config.C.IgnoreFile(s)
 }

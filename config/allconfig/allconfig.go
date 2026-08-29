@@ -724,6 +724,10 @@ type RootConfig struct {
 	// Enable this to make all relative URLs relative to content root. Note that this does not affect absolute URLs.
 	RelativeURLs bool
 
+	// Link to HTML pages as /posts/my-page instead of /posts/my-page/. They are published
+	// as /posts/my-page.html, which the web server must serve for the extensionless request.
+	TrimTrailingSlash bool
+
 	// Removes non-spacing marks from composite characters in content paths.
 	RemovePathAccents bool
 

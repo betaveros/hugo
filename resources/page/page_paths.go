@@ -79,6 +79,9 @@ type TargetPathDescriptor struct {
 
 	// Some types cannot have uglyURLs, even if globally enabled, RSS being one example.
 	UglyURLs bool
+
+	// Link to HTML pages as /posts/my-page; they are published as /posts/my-page.html.
+	TrimTrailingSlash bool
 }
 
 // TODO(bep) move this type.
@@ -152,6 +155,13 @@ func CreateTargetPaths(d TargetPathDescriptor) (tp TargetPaths) {
 	indexIsUglyKind := d.Kind == kinds.KindHome || d.Kind == kinds.KindSection || d.Kind == kinds.KindTaxonomy
 	indexIsUglyKind = indexIsUglyKind && pb.isUgly
 
+	pb.trimTrailingSlash = d.TrimTrailingSlash && d.Type.IsHTML && !d.Type.NoUgly
+	if pb.trimTrailingSlash {
+		// The branch kinds need the ugly layout too; /s1/index.html can only be linked to as /s1/.
+		pb.isUgly = true
+		indexIsUglyKind = false
+	}
+
 	if d.ExpandedPermalink == "" && pb.baseNameSameAsType {
 		pb.isUgly = true
 	}
@@ -182,7 +192,11 @@ func CreateTargetPaths(d TargetPathDescriptor) (tp TargetPaths) {
 		hasSlash := strings.HasSuffix(d.URL, "/")
 
 		if hasSlash || !hasDot {
-			pb.Add(d.Type.BaseName + pb.fullSuffix)
+			if pb.trimTrailingSlash && len(pb.els) > 0 {
+				pb.ConcatLast(pb.fullSuffix)
+			} else {
+				pb.Add(d.Type.BaseName + pb.fullSuffix)
+			}
 		} else if hasDot {
 			pb.fullSuffix = paths.Ext(d.URL)
 		}
@@ -244,7 +258,8 @@ func CreateTargetPaths(d TargetPathDescriptor) (tp TargetPaths) {
 
 		needsBase = needsBase && d.Addends == ""
 
-		if needsBase || (!pb.isUgly || indexIsUglyKind) {
+		// els is empty for the home page, which has nothing to concatenate onto.
+		if needsBase || (!pb.isUgly || indexIsUglyKind) || len(pb.els) == 0 {
 			pb.Add(d.Type.BaseName + pb.fullSuffix)
 		} else {
 			pb.ConcatLast(pb.fullSuffix)
@@ -310,6 +325,7 @@ type pagePathBuilder struct {
 
 	// Builder state.
 	isUgly             bool
+	trimTrailingSlash  bool
 	baseNameSameAsType bool
 	noSubResources     bool
 	fullSuffix         string // File suffix including any ".".
@@ -364,6 +380,10 @@ func (p *pagePathBuilder) Link() string {
 
 	if p.baseNameSameAsType {
 		link = strings.TrimSuffix(link, p.d.BaseName)
+	}
+
+	if p.trimTrailingSlash {
+		link = strings.TrimSuffix(link, ".html")
 	}
 
 	if p.prefixLink != "" {
@@ -474,6 +494,7 @@ func putPagePathBuilder(b *pagePathBuilder) {
 	b.fullSuffix = ""
 	b.baseNameSameAsType = false
 	b.isUgly = false
+	b.trimTrailingSlash = false
 	b.noSubResources = false
 	b.prefixLink = ""
 	b.prefixPath = ""

@@ -300,9 +300,14 @@ func (f *fileServer) createEndpoint(i int) (*http.ServeMux, net.Listener, string
 				w.Header().Set("Pragma", "no-cache")
 			}
 
-			var serverConfig config.Server
+			var (
+				serverConfig      config.Server
+				trimTrailingSlash bool
+			)
 			f.c.withConf(func(conf *commonConfig) {
 				serverConfig = conf.configs.Base.Server
+				// In multihost mode there is one endpoint per language, so i indexes ConfigLangs.
+				trimTrailingSlash = conf.configs.ConfigLangs()[i].TrimTrailingSlash()
 			})
 
 			// Ignore any query params for the operations below.
@@ -338,6 +343,12 @@ func (f *fileServer) createEndpoint(i int) (*http.ServeMux, net.Listener, string
 							} else {
 								doRedirect = false
 							}
+						}
+
+						if doRedirect && trimTrailingSlash && filepath.Ext(path) == "" {
+							// path may also be a directory holding the section's other pages.
+							_, err := fs.Stat(path + ".html")
+							doRedirect = err != nil
 						}
 					}
 
@@ -391,6 +402,11 @@ func (f *fileServer) createEndpoint(i int) (*http.ServeMux, net.Listener, string
 					f.c.visitedURLs.Add(requestURI)
 
 				}
+			}
+
+			// A production server needs the equivalent of this rewrite.
+			if p := r.URL.Path; trimTrailingSlash && p != "" && !strings.HasSuffix(p, "/") && path.Ext(p) == "" {
+				r = f.rewriteRequest(r, p+".html")
 			}
 
 			h.ServeHTTP(w, r)

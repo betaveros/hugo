@@ -49,6 +49,7 @@ type AllProvider interface {
 	DisablePathToLower() bool
 	RemovePathAccents() bool
 	IsUglyURLs(section string) bool
+	TrimTrailingSlash() bool
 	DefaultContentLanguage() string
 	DefaultContentLanguageInSubdir() bool
 	DefaultContentRoleInSubdir() bool

@@ -155,3 +155,69 @@ title: red
 	b.AssertFileContent("public/print/tags/index.txt", "TITLE: tags | AOFRP: /tags/index.html | TEMPLATE: taxonomy.print.txt")
 	b.AssertFileContent("public/print/tags/red.txt", "TITLE: red | AOFRP: /tags/red.html | TEMPLATE: term.print.txt")
 }
+
+// trimTrailingSlash publishes HTML pages as /s1/p1.html and links to them as
+// /s1/p1. Other output formats are left alone.
+func TestTrimTrailingSlash(t *testing.T) {
+	t.Parallel()
+
+	filesTemplate := `
+-- hugo.toml --
+baseURL = "https://example.com/"
+disableKinds = ['sitemap']
+trimTrailingSlash = true
+uglyURLs = false
+[taxonomies]
+tag = 'tags'
+-- content/_index.md --
+---
+title: home
+---
+-- content/s1/_index.md --
+---
+title: s1
+---
+-- content/s1/p1.md --
+---
+title: p1
+tags: ['red']
+---
+-- content/s1/p2.md --
+---
+title: p2
+url: /custom/p2/
+---
+-- layouts/all.html --
+TITLE: {{ .Title }} | RP: {{ .RelPermalink }} | PERM: {{ .Permalink }}
+`
+
+	assertTrimmed := func(b *hugolib.IntegrationTestBuilder) {
+		b.Helper()
+
+		// Nothing to trim on the home page.
+		b.AssertFileContent("public/index.html", "TITLE: home | RP: / | PERM: https://example.com/")
+		b.AssertFileContent("public/s1.html", "TITLE: s1 | RP: /s1 | PERM: https://example.com/s1")
+		b.AssertFileContent("public/s1/p1.html", "TITLE: p1 | RP: /s1/p1 | PERM: https://example.com/s1/p1")
+		b.AssertFileContent("public/custom/p2.html", "TITLE: p2 | RP: /custom/p2 | PERM: https://example.com/custom/p2")
+		b.AssertFileContent("public/tags.html", "RP: /tags |")
+		b.AssertFileContent("public/tags/red.html", "RP: /tags/red |")
+
+		// Other output formats are left alone.
+		b.AssertFileExists("public/index.xml", true)
+		b.AssertFileExists("public/s1/index.xml", true)
+	}
+
+	// trimTrailingSlash implies the ugly layout, so uglyURLs makes no difference.
+	assertTrimmed(hugolib.Test(t, filesTemplate))
+	assertTrimmed(hugolib.Test(t, strings.ReplaceAll(filesTemplate, "uglyURLs = false", "uglyURLs = true")))
+
+	// The default is unchanged.
+	b := hugolib.Test(t, strings.ReplaceAll(filesTemplate, "trimTrailingSlash = true", "trimTrailingSlash = false"))
+
+	b.AssertFileContent("public/index.html", "RP: / |")
+	b.AssertFileContent("public/s1/index.html", "RP: /s1/ |")
+	b.AssertFileContent("public/s1/p1/index.html", "RP: /s1/p1/ |")
+	b.AssertFileContent("public/custom/p2/index.html", "RP: /custom/p2/ |")
+	b.AssertFileContent("public/tags/index.html", "RP: /tags/ |")
+	b.AssertFileContent("public/tags/red/index.html", "RP: /tags/red/ |")
+}
